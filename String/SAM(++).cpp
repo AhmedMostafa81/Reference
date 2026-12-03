@@ -144,3 +144,71 @@ signed main() {
         maybe();
 
 }
+
+
+
+
+
+//  Lexicographically K-th substring
+
+struct state {
+    map<char, int> nxt;
+    int len, link;
+    long long dp = 0; // number of distinct/non-distinct substrings starting from this state
+};
+
+// distinct
+long long calc_dp(int u) {
+    if (st[u].dp) return st[u].dp;
+    st[u].dp = 1; // 1 for stopping at state u
+    for (auto &[c, v] : st[u].nxt)
+        st[u].dp += calc_dp(v);
+    return st[u].dp;
+}
+
+string kth(long long k) { // 1-indexed
+    if (!st[0].dp) calc_dp(0);
+    string res;
+    int u = 0;
+    while (k > 0) {
+        for (auto &[c, v] : st[u].nxt) {
+            if (k <= st[v].dp) {
+                res += c;
+                u = v;
+                k--; // account for the substring ending at v itself
+                break;
+            }
+            k -= st[v].dp;
+        }
+    }
+    return res;
+}
+
+// non distinct
+long long calc_dp(int u) {
+    if (st[u].dp) return st[u].dp;
+    st[u].dp = (u == 0 ? 0 : st[u].cnt); // number of occurrences of substrings ending at u
+    for (auto &[c, v] : st[u].nxt)
+        st[u].dp += calc_dp(v);
+    return st[u].dp;
+}
+
+string kth(long long k) { // 1-indexed
+    if (!st[0].dp) calc_dp(0);
+    if (k > st[0].dp) return ""; // out of bounds (total is n*(n+1)/2)
+
+    string res;
+    int u = 0;
+    while (k > 0) {
+        for (auto &[c, v] : st[u].nxt) {
+            if (k <= st[v].dp) {
+                res += c;
+                u = v;
+                k -= st[v].cnt; // subtract all occurrences of this substring
+                break;
+            }
+            k -= st[v].dp;
+        }
+    }
+    return res;
+}
