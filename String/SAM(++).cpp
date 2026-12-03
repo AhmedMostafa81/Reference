@@ -18,7 +18,7 @@ struct SAM {
     int sz , last;
     SAM(string &s) {
         int n = s.size();
-        st.resize(2 * n);
+        st.resize(2 * n + 1);
 
         st[0].link = -1;
         st[0].len = 0 ;
@@ -158,16 +158,22 @@ struct state {
 };
 
 // distinct
-long long calc_dp(int u) {
-    if (st[u].dp) return st[u].dp;
-    st[u].dp = 1; // 1 for stopping at state u
-    for (auto &[c, v] : st[u].nxt)
-        st[u].dp += calc_dp(v);
-    return st[u].dp;
-}
+void calc_dp() {
+    vector<pair<int, int>> v;
+    for (int i = 0; i < sz; i++)
+        v.push_back({st[i].len, i});
+    sort(v.rbegin(), v.rend());
 
+    for (auto [_, u] : v) {
+        st[u].dp = (u == 0 ? 0 : 1);
+        for (auto &[c, nxt_u] : st[u].nxt)
+            st[u].dp += st[nxt_u].dp;
+    }
+}
 string kth(long long k) { // 1-indexed
     if (!st[0].dp) calc_dp(0);
+    if (k > st[0].dp) return ""; // out of bounds (total is n*(n+1)/2)
+    
     string res;
     int u = 0;
     while (k > 0) {
@@ -185,12 +191,17 @@ string kth(long long k) { // 1-indexed
 }
 
 // non distinct
-long long calc_dp(int u) {
-    if (st[u].dp) return st[u].dp;
-    st[u].dp = (u == 0 ? 0 : st[u].cnt); // number of occurrences of substrings ending at u
-    for (auto &[c, v] : st[u].nxt)
-        st[u].dp += calc_dp(v);
-    return st[u].dp;
+void calc_dp() { // you must call calc_cnt first
+    vector<pair<int, int>> v;
+    for (int i = 0; i < sz; i++)
+        v.push_back({st[i].len, i});
+    sort(v.rbegin(), v.rend());
+
+    for (auto [_, u] : v) {
+        st[u].dp = (u == 0 ? 0 : st[u].cnt);
+        for (auto &[c, nxt_u] : st[u].nxt)
+            st[u].dp += st[nxt_u].dp;
+    }
 }
 
 string kth(long long k) { // 1-indexed
