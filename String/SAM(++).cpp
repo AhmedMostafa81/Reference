@@ -171,7 +171,7 @@ void calc_dp() {
     }
 }
 string kth(long long k) { // 1-indexed
-    if (!st[0].dp) calc_dp(0);
+    if (!st[0].dp) calc_dp();
     if (k > st[0].dp) return ""; // out of bounds (total is n*(n+1)/2)
     
     string res;
@@ -205,7 +205,7 @@ void calc_dp() { // you must call calc_cnt first
 }
 
 string kth(long long k) { // 1-indexed
-    if (!st[0].dp) calc_dp(0);
+    if (!st[0].dp) calc_dp();
     if (k > st[0].dp) return ""; // out of bounds (total is n*(n+1)/2)
 
     string res;
