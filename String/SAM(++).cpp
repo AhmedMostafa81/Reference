@@ -1,5 +1,3 @@
-
-
 //    ->> practice makes perfect
 
 
@@ -88,8 +86,8 @@ struct SAM {
     //
     //     // Propagate from longest len to shortest
     //     for (int i = sz - 1; i > 0; i--) {
-    //         int u = order[i];
-    //         st[st[u].link].cnt += st[u].cnt;
+    //         int node = order[i];
+    //         st[st[node].link].cnt += st[node].cnt;
     //     }
     // }
 
@@ -164,10 +162,10 @@ void calc_dp() {
         v.push_back({st[i].len, i});
     sort(v.rbegin(), v.rend());
 
-    for (auto [_, u] : v) {
-        st[u].dp = (u == 0 ? 0 : 1);
-        for (auto &[c, nxt_u] : st[u].nxt)
-            st[u].dp += st[nxt_u].dp;
+    for (auto [_, node] : v) {
+        st[node].dp = (node == 0 ? 0 : 1);
+        for (auto &[c, ch] : st[node].nxt)
+            st[node].dp += st[ch].dp;
     }
 }
 string kth(long long k) { // 1-indexed
@@ -175,16 +173,16 @@ string kth(long long k) { // 1-indexed
     if (k > st[0].dp) return ""; // out of bounds (total is n*(n+1)/2)
     
     string res;
-    int u = 0;
+    int node = 0;
     while (k > 0) {
-        for (auto &[c, v] : st[u].nxt) {
-            if (k <= st[v].dp) {
+        for (auto &[c, ch] : st[node].nxt) {
+            if (k <= st[ch].dp) {
                 res += c;
-                u = v;
-                k--; // account for the substring ending at v itself
+                node = ch;
+                k--; // account for the substring ending at ch itself
                 break;
             }
-            k -= st[v].dp;
+            k -= st[ch].dp;
         }
     }
     return res;
@@ -197,10 +195,10 @@ void calc_dp() { // you must call calc_cnt first
         v.push_back({st[i].len, i});
     sort(v.rbegin(), v.rend());
 
-    for (auto [_, u] : v) {
-        st[u].dp = (u == 0 ? 0 : st[u].cnt);
-        for (auto &[c, nxt_u] : st[u].nxt)
-            st[u].dp += st[nxt_u].dp;
+    for (auto [_, node] : v) {
+        st[node].dp = (node == 0 ? 0 : st[node].cnt);
+        for (auto &[c, ch] : st[node].nxt)
+            st[node].dp += st[ch].dp;
     }
 }
 
@@ -209,16 +207,16 @@ string kth(long long k) { // 1-indexed
     if (k > st[0].dp) return ""; // out of bounds (total is n*(n+1)/2)
 
     string res;
-    int u = 0;
+    int node = 0;
     while (k > 0) {
-        for (auto &[c, v] : st[u].nxt) {
-            if (k <= st[v].dp) {
+        for (auto &[c, ch] : st[node].nxt) {
+            if (k <= st[ch].dp) {
                 res += c;
-                u = v;
-                k -= st[v].cnt; // subtract all occurrences of this substring
+                node = ch;
+                k -= st[ch].cnt; // subtract all occurrences of this substring
                 break;
             }
-            k -= st[v].dp;
+            k -= st[ch].dp;
         }
     }
     return res;
