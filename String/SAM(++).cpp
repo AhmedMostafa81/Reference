@@ -12,6 +12,7 @@ struct SAM {
     struct state {
         map<char,int>nxt;
         int len , link;
+        // long long cnt = 0 ;
     };
     vector<state>st;
     int sz , last;
@@ -26,10 +27,15 @@ struct SAM {
 
         for (auto c:s)
             insert(c);
+
+        // calc_cnt();
     }
 
     void insert(char  c) {
         int cur = sz++;
+
+        // st[cur].cnt = 1;
+
         st[cur].len = st[last].len + 1;
         int p = last;
         while (p != -1 && st[p].nxt.count(c) == 0) {
@@ -63,6 +69,30 @@ struct SAM {
 
         last = cur;
     }
+
+    // void calc_cnt() { // n * log
+    //     vector<pair<int,int>>v;
+    //     for (int i = 1 ; i < sz ; i++)
+    //         v.push_back({st[i].len , i});
+    //     sort(v.rbegin() , v.rend());
+    //     for (auto [_,node]:v)
+    //         st[st[node].link].cnt += st[node].cnt;
+    // }
+    //
+    // void calc_cnt(int n) {
+    //     // O(n) counting sort by len
+    //     vector<int> bucket(n + 1, 0), order(sz);
+    //     for (int i = 0; i < sz; i++) bucket[st[i].len]++;
+    //     for (int i = 1; i <= n; i++) bucket[i] += bucket[i - 1];
+    //     for (int i = 0; i < sz; i++) order[--bucket[st[i].len]] = i;
+    //
+    //     // Propagate from longest len to shortest
+    //     for (int i = sz - 1; i > 0; i--) {
+    //         int u = order[i];
+    //         st[st[u].link].cnt += st[u].cnt;
+    //     }
+    // }
+
 
     long long dis() { // distinct substrings
         long long rt = 0 ;
