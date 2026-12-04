@@ -221,3 +221,133 @@ string kth(long long k) { // 1-indexed
     }
     return res;
 }
+
+
+
+
+// ============================================================================
+
+
+//   Multi-String SAM
+
+
+
+//    ->> practice makes perfect
+
+#include<bits/stdc++.h>
+using namespace std;
+
+/* ===================  NO CLEAN CODE HERE  =================== */
+
+struct GSAM {
+    struct state {
+        array<int, 26> nxt{};
+        int len = 0, link = -1;
+        long long mask = 0;   // which strings contain this state (up to 62 strings)
+        // long long cnt = 0; // total occurrences across all strings
+    };
+
+    vector<state> st;
+    int sz, last;
+
+    GSAM(int sum_len) {
+        st.resize(2 * sum_len + 2);
+        st[0].link = -1;
+        st[0].len = 0;
+        sz = 1;
+        last = 0;
+    }
+
+    void add_string(const string &s, int id) {
+        last = 0;
+        for (char c : s)
+            insert(c - 'a', id);
+    }
+
+    void insert(int c, int id) {
+        int p = last, cur = -1;
+        if (!st[p].nxt[c]) {
+            cur = sz++;
+            st[cur].len = st[p].len + 1;
+            while (p != -1 && !st[p].nxt[c]) {
+                st[p].nxt[c] = cur;
+                p = st[p].link;
+            }
+        }
+
+        if (p == -1) {
+            st[cur].link = 0;
+        } else {
+            int q = st[p].nxt[c];
+            if (st[p].len + 1 == st[q].len) {
+                if (cur != -1) st[cur].link = q;
+                else cur = q;
+            } else {
+                int clone = sz++;
+                st[clone].len = st[p].len + 1;
+                st[clone].nxt = st[q].nxt;
+                st[clone].link = st[q].link;
+
+                while (p != -1 && st[p].nxt[c] == q) {
+                    st[p].nxt[c] = clone;
+                    p = st[p].link;
+                }
+
+                st[q].link = clone;
+                if (cur != -1) st[cur].link = clone;
+                else cur = clone;
+            }
+        }
+
+        last = cur;
+        st[last].mask |= (1LL << id);
+        // st[last].cnt++;
+    }
+
+    void propagate() {
+        vector<pair<int, int>> v;
+        v.reserve(sz);
+        for (int i = 1; i < sz; i++)
+            v.push_back({st[i].len, i});
+        sort(v.rbegin(), v.rend());
+
+        for (auto [_, node] : v) {
+            int par = st[node].link;
+            st[par].mask |= st[node].mask;
+            // st[par].cnt += st[node].cnt;
+        }
+    }
+};
+
+void maybe() {
+    vector<string> v;
+    string t;
+    int sum_sz = 0;
+    while (cin >> t) {
+        v.push_back(t);
+        sum_sz += t.size();
+    }
+
+    GSAM sam(sum_sz);
+    for (int i = 0; i < (int)v.size(); i++)
+        sam.add_string(v[i], i);
+
+    sam.propagate();
+
+    // Example: Longest Common Substring of all strings
+    long long full = (1LL << v.size()) - 1;
+    int ans = 0;
+    for (int i = 1; i < sam.sz; i++)
+        if (sam.st[i].mask == full)
+            ans = max(ans, sam.st[i].len);
+
+    cout << ans << '\n';
+}
+
+signed main() {
+    ios::sync_with_stdio(0); cin.tie(0);
+    int tc = 1;
+    // cin >> tc;
+    while (tc--)
+        maybe();
+}
