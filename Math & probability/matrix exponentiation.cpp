@@ -49,7 +49,7 @@ matrix mul(matrix a , matrix &b)
     return res;
 }
 
-matrix matrix_fp(matrix &a , int p)
+matrix matrix_fp(matrix &a , long long p)
 {
     if (p==1)
         return a;
