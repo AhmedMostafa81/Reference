@@ -351,3 +351,66 @@ signed main() {
     while (tc--)
         maybe();
 }
+
+
+
+
+
+// another way to get : Longest Common Substring of all strings
+
+void maybe() {
+    vector<string> v;
+    string t;
+    while (cin >> t) v.push_back(t);
+
+    int shortest = 0;
+    for (int i = 1; i < (int)v.size(); i++)
+        if (v[i].size() < v[shortest].size())
+            shortest = i;
+    swap(v[0], v[shortest]);
+
+    SAM sam(v[0]);
+
+    vector<pair<int, int>> order;
+    for (int i = 1; i < sam.sz; i++)
+        order.push_back({sam.st[i].len, i});
+    sort(order.rbegin(), order.rend());
+
+    vector<int> mn(sam.sz);
+    for (int i = 0; i < sam.sz; i++)
+        mn[i] = sam.st[i].len;
+
+    for (int idx = 1; idx < (int)v.size(); idx++) {
+        vector<int> cur_mx(sam.sz, 0);
+        int cur_node = 0, len = 0;
+
+        for (char c : v[idx]) {
+            while (cur_node != -1 && !sam.st[cur_node].nxt[c - 'a']) {
+                cur_node = sam.st[cur_node].link;
+                if (cur_node != -1) len = sam.st[cur_node].len;
+            }
+            if (cur_node == -1) {
+                cur_node = 0;
+                len = 0;
+            } else {
+                cur_node = sam.st[cur_node].nxt[c - 'a'];
+                len++;
+                cur_mx[cur_node] = max(cur_mx[cur_node], len);
+            }
+        }
+
+        for (auto [_, u] : order) {
+            int par = sam.st[u].link;
+            cur_mx[par] = max(cur_mx[par], cur_mx[u]);
+        }
+
+        for (int i = 0; i < sam.sz; i++)
+            mn[i] = min(mn[i], cur_mx[i]);
+    }
+
+    int ans = 0;
+    for (int i = 1; i < sam.sz; i++)
+        ans = max(ans, mn[i]);
+
+    cout << ans << '\n';
+}
