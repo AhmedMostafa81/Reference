@@ -414,3 +414,55 @@ void maybe() {
 
     cout << ans << '\n';
 }
+
+
+
+
+
+
+
+// Count total occurrences of all distinct cyclic shifts of pattern p in text s (SAM)
+
+
+
+
+string s;cin >> s;
+    int n ; cin >> n ;
+
+    SAM sam(s);
+    while (n--) {
+        string p ; cin >> p ;
+        map<int,bool>vis;
+        p = p + p;
+        int tar = (int)p.size() / 2;
+        int len = 0 , cur_node = 0 , ans = 0 ;
+        for (int i = 0; i < p.size() ; i++) {
+            while (cur_node != -1 && !sam.st[cur_node].nxt.count(p[i])) {
+                cur_node = sam.st[cur_node].link;
+                if (cur_node != -1)
+                    len = sam.st[cur_node].len;
+            }
+
+            if (cur_node == -1) {
+                len = 0  , cur_node = 0 ;
+            }
+            else {
+                cur_node = sam.st[cur_node].nxt[p[i]];
+                len++;
+            }
+
+            if (len > tar) {
+                len--;
+                if (len == sam.st[sam.st[cur_node].link].len) {
+                    cur_node = sam.st[cur_node].link;
+                }
+            }
+            if (len == tar && !vis[cur_node]) {
+                vis[cur_node] = true;
+                ans += sam.st[cur_node].cnt;
+            }
+
+        }
+
+        cout << ans << '\n';
+    }
