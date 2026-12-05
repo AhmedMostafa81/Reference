@@ -1,143 +1,85 @@
-#include <vector>
-#include <algorithm>
-
+#include <bits/stdc++.h>
 using namespace std;
 
+using T = int; // Change to long long and BITS = 60 for 64-bit values
 const int MAXN = 200005;
-const int BITS = 30; // High enough for integers up to ~10^9 (2^30)
-const int SZ = (MAXN * BITS) + 5; 
+const int BITS = 30;
+const int SZ = MAXN * (BITS + 1) + 5;
 
 struct PersistentTrie {
-    int ptr = 1;
-    int ch[SZ][2]; // Left child (0), Right child (1)
-    int cnt[SZ];   // Number of elements passing through this node
-    int roots[MAXN];
+    struct Node {
+        int ch[2], cnt;
+    } tr[SZ];
+
+    int ptr, root[MAXN];
 
     void init() {
-        ptr = 1;
-        ch[0][0] = ch[0][1] = cnt[0] = 0;
-        roots[0] = 0;
+        ptr = 0;
+        tr[0] = {{0, 0}, 0};
+        root[0] = 0;
     }
 
-    // Inserts integer `val` into version `old_root`, creates new node version
-    int insert(int old_root, int val) {
-        int new_root = ptr++;
-        int curr = new_root;
-        int old = old_root;
-
-        cnt[curr] = cnt[old] + 1; // Copy and increment passing count
-
+    int insert(int pre, T x) {
+        int rt = ++ptr, u = rt;
+        tr[u].cnt = tr[pre].cnt + 1;
         for (int i = BITS - 1; i >= 0; i--) {
-            int bit = (val >> i) & 1;
-            
-            // Link the unmodified branch to the old version
-            ch[curr][!bit] = ch[old][!bit];
-
-            // Create a brand new node for the modified branch
-            ch[curr][bit] = ptr++;
-
-            // Step deeper into both version trees
-            curr = ch[curr][bit];
-            old = ch[old][bit];
-
-            cnt[curr] = cnt[old] + 1;
+            int b = (x >> i) & 1;
+            tr[u].ch[b ^ 1] = tr[pre].ch[b ^ 1];
+            tr[u].ch[b] = ++ptr;
+            u = tr[u].ch[b];
+            pre = tr[pre].ch[b];
+            tr[u].cnt = tr[pre].cnt + 1;
         }
-
-        return new_root;
+        return rt;
     }
 
-    // Query 1: Maximize XOR with `val` in range [L, R]
-    // L_root is root of version (L - 1), R_root is root of version (R)
-    int query_max_xor(int L_root, int R_root, int val) {
-        int res = 0;
+    // Max (a[i] ^ x) for i in [L, R], pass l = root[L - 1], r = root[R]
+    T max_xor(int l, int r, T x) {
+        T res = 0;
         for (int i = BITS - 1; i >= 0; i--) {
-            int bit = (val >> i) & 1;
-            int desired = !bit; // Best-case bit to maximize XOR
-
-            // Check if desired branch has at least one element added between versions L and R
-            if (cnt[ch[R_root][desired]] - cnt[ch[L_root][desired]] > 0) {
-                res |= (1 << i);
-                R_root = ch[R_root][desired];
-                L_root = ch[L_root][desired];
+            int b = (x >> i) & 1;
+            int want = b ^ 1;
+            if (tr[tr[r].ch[want]].cnt - tr[tr[l].ch[want]].cnt > 0) {
+                res |= (T(1) << i);
+                l = tr[l].ch[want];
+                r = tr[r].ch[want];
             } else {
-                // Fallback to the other branch
-                R_root = ch[R_root][bit];
-                L_root = ch[L_root][bit];
+                l = tr[l].ch[b];
+                r = tr[r].ch[b];
             }
         }
         return res;
     }
 
-    // Query 2: Count numbers in range [L, R] whose XOR with `val` is <= K
-    int query_xor_less_than_k(int L_root, int R_root, int val, int k) {
+    // Count of i in [L, R] with (a[i] ^ x) <= k
+    int count_le(int l, int r, T x, T k) {
+        if (k < 0) return 0;
+        if (k >= (T(1) << BITS) - 1) return tr[r].cnt - tr[l].cnt;
         int ans = 0;
         for (int i = BITS - 1; i >= 0; i--) {
-            int val_bit = (val >> i) & 1;
-            int k_bit = (k >> i) & 1;
-
-            if (k_bit == 1) {
-                // If k has a 1 bit here, taking the matching branch gives XOR bit = 0, which is strictly < k
-                int matching_branch = val_bit;
-                ans += cnt[ch[R_root][matching_branch]] - cnt[ch[L_root][matching_branch]];
-
-                // Move down the branch where XOR bit = 1 to continue matching remaining bits
-                R_root = ch[R_root][!val_bit];
-                L_root = ch[L_root][!val_bit];
+            int b = (x >> i) & 1;
+            int kb = (k >> i) & 1;
+            if (kb) {
+                ans += tr[tr[r].ch[b]].cnt - tr[tr[l].ch[b]].cnt;
+                l = tr[l].ch[b ^ 1];
+                r = tr[r].ch[b ^ 1];
             } else {
-                // If k has a 0 bit here, we MUST take the matching branch to match 0
-                R_root = ch[R_root][val_bit];
-                L_root = ch[L_root][val_bit];
+                l = tr[l].ch[b];
+                r = tr[r].ch[b];
             }
         }
-        // Include exact matches (XOR == K)
-        ans += cnt[R_root] - cnt[L_root];
-        return ans;
+        return ans + tr[r].cnt - tr[l].cnt;
     }
-};
+} trie;
 
 
 
 
-#include <iostream>
-#include <vector>
-
-using namespace std;
-
-// ... [Paste the PersistentTrie struct here] ...
-PersistentTrie trie;
-
-int main() {
-    // Fast I/O
-    ios_base::sync_with_stdio(false);
-    cin.tie(NULL);
-
-    int n, q;
-    // Example: n elements, q queries
-    if (!(cin >> n >> q)) return 0;
-
-    vector<int> a(n + 1);
-    
-    // 1. Initialize the empty trie (Version 0)
-    trie.init();
-
-    // 2. Build the persistent versions (1-based indexing is highly recommended)
-    for (int i = 1; i <= n; i++) {
-        cin >> a[i];
-        // Create version i by inserting a[i] into version (i - 1)
-        trie.roots[i] = trie.insert(trie.roots[i - 1], a[i]);
-    }
-
-    // 3. Answer Queries
-    while (q--) {
-        int L, R, X;
-        cin >> L >> R >> X; // 1-based indices: L and R
-
-        // Query the range [L, R]
-        // We pass the root just BEFORE L (which is L - 1) and the root at R
-        int max_xor = trie.query_max_xor(trie.roots[L - 1], trie.roots[R], X);
-        
-        cout << max_xor << "\n";
-    }
-
-    return 0;
+trie.init();
+for (int i = 1; i <= n; i++) {
+    T x;
+    cin >> x;
+    trie.root[i] = trie.insert(trie.root[i - 1], x);
 }
+// Query [L, R] (1-indexed):
+// trie.max_xor(trie.root[L - 1], trie.root[R], x);
