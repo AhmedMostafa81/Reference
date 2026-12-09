@@ -1,3 +1,14 @@
+/*
+
+Dominator Tree: A rooted tree built from a Directed Graph with a fixed source S,
+where each node's parent is its Immediate Dominator (idom).
+
+A node u dominates v if every path from S to v must pass through u 
+(equivalently, u is an ancestor of v in the Dominator Tree).
+
+*/
+
+
 struct DominatorTree {
     int n, T = 0;
     vector<vector<int>> adj, radj, bucket, tree;
