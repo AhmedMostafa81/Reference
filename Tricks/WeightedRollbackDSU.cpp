@@ -1,25 +1,22 @@
 struct WeightedRollbackDSU {
     using ll = long long;
-    vector<int> p;
-    vector<ll> diff; // diff[u] = x[u] - x[p[u]]
-    vector<pair<int, int>> st; // {v, old_p[v]} or {-1, 0} for contradiction
+    vector<int> p;             // < 0: -size (root), >= 0: parent
+    vector<ll> diff;           // x[u] - x[p[u]]
+    vector<pair<int, int>> st; // {v, old_p[v]}, or {-1, 0} for contradiction
     int comps, bad;
 
     WeightedRollbackDSU(int n = 0) : p(n + 1, -1), diff(n + 1, 0), comps(n), bad(0) {}
 
-    // Returns {root, x[u] - x[root]}
+    // returns {root, x[u] - x[root]}
     pair<int, ll> find(int u) {
         ll d = 0;
-        while (p[u] >= 0) {
-            d += diff[u];
-            u = p[u];
-        }
+        while (p[u] >= 0) d += diff[u], u = p[u];
         return {u, d};
     }
 
     int snap() { return st.size(); }
 
-    // Adds equation: x[u] - x[v] = c
+    // adds x[u] - x[v] = c
     bool unite(int u, int v, ll c) {
         auto [ru, du] = find(u);
         auto [rv, dv] = find(v);
@@ -31,7 +28,8 @@ struct WeightedRollbackDSU {
             }
             return true;
         }
-        ll w = du - dv - c; // x[rv] - x[ru]
+        // w = x[rv] - x[ru] = (x[u] - x[ru]) - (x[v] - x[rv]) - c
+        ll w = du - dv - c;
         if (p[ru] > p[rv]) swap(ru, rv), w = -w;
         st.push_back({rv, p[rv]});
         p[ru] += p[rv];
