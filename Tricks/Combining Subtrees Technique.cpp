@@ -1,119 +1,54 @@
-# Tree Knapsack DP Optimization Cheat Sheet
+// State: dp[u][k] = answer for subtree of u using size k
+// (For multi-state DP, just add another dimension: dp[N][K_MAX][2] and nxt[K_MAX][2])
+ll dp[N][K_MAX], nxt[K_MAX];
+int sz[N];
 
-## 1. Core Concept
-In tree knapsack DP problems  
-(example: choosing exactly `K` nodes or counting connected subtrees of size `K`),
-a naive solution loops from `0 -> K` during every merge:
-for (i = 0; i <= K; i++)
-    for (j = 0; j <= K; j++)
-Complexity: `O(N * K^2)`
-This is often too slow.
-  
-## The Optimization
+void dfs(int u, int p) {
+    sz[u] = 1;
 
-Instead of looping to `K` every time,
-limit the loops using current subtree sizes:
+    // Base case for node u alone:
+    // - Connected subtree (counting): dp[u][1] = 1
+    // - Any subset (counting):        dp[u][0] = 1, dp[u][1] = 1
+    // - Min/Max problem:              init with +INF/-INF, set dp[u][0] = 0, dp[u][1] = val[u]
+    dp[u][1] = 1;
 
-for (i = 1; i <= min(K, sz[u]); i++)
-    for (j = 1; j <= min(K - i, sz[v]); j++)
+    for (int v : adj[u]) {
+        if (v == p) continue;
 
-Complexity: `O(N * K)`
+        // 1) Solve child first
+        dfs(v, u);
 
-## Why It Works
+        // 2) Clear global temp array only up to new size (NOT up to K)
+        int nsz = min(K, sz[u] + sz[v]);
+        for (int i = 0; i <= nsz; i++) nxt[i] = 0; // use INF / -INF for min/max
 
-Each pair of nodes from different subtrees is merged only once,
-when their LCA is processed.
-So total operations stay globally bounded.
+        // 3) Optimized merge
+        // Use i = 1 if size 0 is invalid (e.g. connected subtrees)
+        // TIP: For simple 1D DP where j >= 1, you can skip `nxt` and loop `i` backwards in-place
+        for (int i = 0; i <= sz[u]; i++) {
+            if (!dp[u][i]) continue; // use `== INF` for min/max
 
-# 2. Golden Rules
+            // Option A: Don't take anything from child v
+            // (Skip this line if j = 0 already represents "taking 0 from v")
+            nxt[i] = (nxt[i] + dp[u][i]) % MOD;
 
-### 1) Solve Child First
-dfs(v, u);
-before merging.
-### 2) Use Temporary Array
-Always merge into:
-vector<long long> new_dp(K + 1, 0);
-Do NOT modify `dp[u]` directly while iterating.
-### 3) Update Size After Merge
-Correct:
-sz[u] += sz[v];
-AFTER loops finish.
+            // Option B: Merge with child v
+            // Start j = 0 if taking 0 from v has a cost/way in dp[v][0]
+            for (int j = 1; j <= min(K - i, sz[v]); j++) {
+                if (!dp[v][j]) continue;
 
-dp[u][k] == Within the subtree of node u, how many ways can I build a connected component of exactly size k
-
-
-
-# 3. Standard Template (C++)
-
-    void dfs(int u, int p) {
-
-        sz[u] = 1;
-
-        // Base Case
-        dp[u][1] = 1;
-
-        for (int v : adj[u]) {
-
-            if (v == p)
-                continue;
-
-            // 1) Solve child first
-            dfs(v, u);
-
-            // 2) Temporary buffer
-            vector<long long> new_dp(K + 1, 0);
-
-            // 3) Optimized merge
-            for (int i = 1; i <= min(K, sz[u]); i++) {
-
-                if (!dp[u][i])
-                    continue;
-
-                // Don't merge child
-                new_dp[i] =
-                    (new_dp[i] + dp[u][i]) % MOD;
-
-                // Merge child
-                for (int j = 1; j <= min(K - i, sz[v]); j++) {
-
-                    if (!dp[v][j])
-                        continue;
-
-                    long long ways =
-                        (dp[u][i] * dp[v][j]) % MOD;
-
-                    new_dp[i + j] =
-                        (new_dp[i + j] + ways) % MOD;
-                }
+                // Counting: nxt[i + j] = (nxt[i + j] + dp[u][i] * dp[v][j]) % MOD;
+                // Min/Max:  nxt[i + j] = min(nxt[i + j], dp[u][i] + dp[v][j]);
+                nxt[i + j] = (nxt[i + j] + dp[u][i] * dp[v][j]) % MOD;
             }
-
-            // 4) Copy back
-            for (int i = 1; i <= K; i++)
-                dp[u][i] = new_dp[i];
-
-            // IMPORTANT
-            sz[u] += sz[v];
         }
 
-        // Collect global answers
-        for (int i = 1; i <= K; i++) {
-
-            total_of_size[i] =
-                (total_of_size[i] + dp[u][i]) % MOD;
-        }
+        // 4) Copy back and update size AFTER loops
+        for (int i = 0; i <= nsz; i++) dp[u][i] = nxt[i];
+        sz[u] = nsz;
     }
 
-  
-# 4. Main Idea
-
-The important optimization is:
-
-for (int i = 1; i <= min(K, sz[u]); i++)
-    for (int j = 1; j <= min(K - i, sz[v]); j++)
-
-instead of:
-
-for (int i = 1; i <= K; i++)
-    for (int j = 1; j <= K; j++)
-
-This small change converts the solution from `O(N * K^2)` to `O(N * K)`.
+    // Optional: collect global answer if u can be the root of the answer
+    for (int i = 1; i <= sz[u]; i++)
+        ans[i] = (ans[i] + dp[u][i]) % MOD;
+}
