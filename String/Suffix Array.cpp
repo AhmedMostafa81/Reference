@@ -118,6 +118,79 @@ vector<int>suffix_array(string &tmp){
         k = max(0ll , k-1);
     }
 -------------------------------------------------------------------------
+    // ============================================================
+// 1. Find SA range [L, R] of suffixes starting with pattern t
+//    Returns {-1, -1} if not found | O(|t| log n)
+// ============================================================
+pair<int, int> find_range(const string &s, const vector<int> &p, const string &t) {
+    int L = lower_bound(p.begin(), p.end(), t, [&](int i, const string &x) {
+        return s.compare(i, x.size(), x) < 0;
+    }) - p.begin();
+    int R = upper_bound(p.begin(), p.end(), t, [&](const string &x, int i) {
+        return s.compare(i, x.size(), x) > 0;
+    }) - p.begin() - 1;
+    return L <= R ? make_pair(L, R) : make_pair(-1, -1);
+}
+// ============================================================
+// 6. LCP of suffixes s[i..] and s[j..] | O(1)
+// ============================================================
+template <class F>
+int lcp_query(int i, int j, const vector<int> &c, const F &rmq) {
+    if (i == j) return (int)c.size() - 1 - i;
+    int l = c[i], r = c[j];
+    if (l > r) swap(l, r);
+    return rmq(l + 1, r);
+}
+
+// ============================================================
+// 7. Find SA range [L, R] for substring s[idx .. idx + len - 1]
+//    O(log n)
+// ============================================================
+template <class F>
+pair<int, int> find_range_sub(int idx, int len, const vector<int> &c, const F &rmq) {
+    int n = c.size(), pos = c[idx], L = pos, R = pos;
+    int l = 1, r = pos - 1;
+    while (l <= r) {
+        int mid = (l + r) >> 1;
+        if (rmq(mid + 1, pos) >= len) L = mid, r = mid - 1;
+        else l = mid + 1;
+    }
+    l = pos + 1, r = n - 1;
+    while (l <= r) {
+        int mid = (l + r) >> 1;
+        if (rmq(pos + 1, mid) >= len) R = mid, l = mid + 1;
+        else r = mid - 1;
+    }
+    return {L, R};
+}
+// ============================================================
+// 8. Compare two 0-indexed substrings [l1, r1] and [l2, r2]
+//    Returns -1 if first < second, 0 if equal, 1 if first > second | O(1)
+// ============================================================
+template <class F>
+int cmp_sub(int l1, int r1, int l2, int r2, const vector<int> &c, const F &rmq) {
+    int len1 = r1 - l1 + 1, len2 = r2 - l2 + 1;
+    int common = (l1 == l2) ? (int)c.size() - 1 - l1
+                            : rmq(min(c[l1], c[l2]) + 1, max(c[l1], c[l2]));
+    if (common >= min(len1, len2)) return (len1 > len2) - (len1 < len2);
+    return c[l1] < c[l2] ? -1 : 1;
+}
+// ============================================================
+// 9. Longest common substring of two strings a and b | O(n)
+//    Build SA & LCP on: comb = a + "#" + b + "$" (separator '#' > '$')
+//    Pass len1 = a.size()
+// ============================================================
+string longest_common_sub(const string &comb, int len1, const vector<int> &p, const vector<int> &lcp) {
+    int n = p.size(), best = 0, idx = 0;
+    for (int i = 1; i < n; i++) {
+        if ((p[i - 1] < len1) != (p[i] < len1) && lcp[i] > best) {
+            best = lcp[i];
+            idx = p[i];
+        }
+    }
+    return comb.substr(idx, best);
+}
+---------------------------------------------------------------------------
     // get Kth subarray or how many subarrays equal
     struct SP { // sparse table
 
