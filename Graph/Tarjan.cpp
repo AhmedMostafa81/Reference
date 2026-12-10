@@ -1,55 +1,56 @@
-const int N=1e5+5;
-vector<int>gr[N];
-vector<int>new_gr[N];
-vector<int>lowlink,dfn,col,dis,vis;
-vector<pair<int,int>>br;
-int df,cl;
-stack<int>st;
- 
-void tar(int node,int par){
-    lowlink[node] = dfn[node] =df++;
-    st.push(node);
-    for (auto ch:gr[node]){
-        if (ch==par)continue;
-        if (!dfn[ch]){
-            tar(ch,node);
-            if (lowlink[ch] > lowlink[node])
-                br.push_back({ch,node});
-            lowlink[node] = min(lowlink[node],lowlink[ch]);
-        }
-        else if (!col[ch]){
-            lowlink[node] = min(lowlink[node],dfn[ch]);
+const int N = 1e5 + 5;
+vector<int> gr[N], new_gr[N], st;
+int low[N], dfn[N], col[N], df, cl;
+vector<pair<int, int>> br;
+
+void tar(int u, int p) {
+    low[u] = dfn[u] = ++df;
+    st.push_back(u);
+    bool skip = false;
+    for (int v : gr[u]) {
+        if (v == p && !skip) { skip = true; continue; }
+        if (!dfn[v]) {
+            tar(v, u);
+            low[u] = min(low[u], low[v]);
+            if (low[v] > dfn[u]) br.push_back({u, v});
+        } else {
+            low[u] = min(low[u], dfn[v]);
         }
     }
-    if (lowlink[node] == dfn[node]){
-        int x=-1;
-        while(x!=node){
-            x=st.top();
-            st.pop();
-            col[x]=cl;
-        }
+    if (low[u] == dfn[u]) {
         cl++;
+        while (true) {
+            int x = st.back(); st.pop_back();
+            col[x] = cl;
+            if (x == u) break;
+        }
     }
 }
 
-    df=cl=1;
-    br.clear();
-    cin>>n>>m;
-    for (int i =1;i<=n;i++)gr[i].clear();
-    for (int i =1;i<=n;i++)new_gr[i].clear();
-    for (int i=0;i<m;i++){
-        int x,y;cin>>x>>y;
-        gr[x].push_back(y);
-        gr[y].push_back(x);
-    }
-    lowlink.assign(n+1,0);
-    dfn.assign(n+1,0);
-    col.assign(n+1,0);
-    tar(1,-1);
-    int fin=0;
-    for (int i =0;i<br.size();i++){
-        auto [x,y] = br[i];
-        if (col[x]!=col[y])fin++;
-        new_gr[col[x]].push_back(col[y]);
-        new_gr[col[y]].push_back(col[x]);
-    }
+
+
+
+
+
+
+cin >> n >> m;
+df = cl = 0;
+br.clear();
+for (int i = 1; i <= n; i++) {
+    gr[i].clear();
+    new_gr[i].clear();
+    dfn[i] = 0;
+}
+for (int i = 0; i < m; i++) {
+    int u, v; cin >> u >> v;
+    gr[u].push_back(v);
+    gr[v].push_back(u);
+}
+
+for (int i = 1; i <= n; i++)
+    if (!dfn[i]) tar(i, -1);
+
+for (auto [u, v] : br) {
+    new_gr[col[u]].push_back(col[v]);
+    new_gr[col[v]].push_back(col[u]);
+}
