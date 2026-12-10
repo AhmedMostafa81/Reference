@@ -51,142 +51,102 @@ int query(int node) {
 }
 --------------------------------------------------------------------
 
-/* 
- * Centroid Decomposition (Stronger Version)
- * - Precomputes tree distances in O(1) using a centroid level array.
- * - Prevents overcounting via inclusion-exclusion with two data structures (DS & DS_par).
- * - Total Time: O(N log N) building, O(log N) per update/query.
- * - Total Space: O(N log N) using dynamically sized Fenwick trees.
+/*
+ * Centroid Decomposition (Dynamic Distance Queries)
+ * - Point update on node, query sum of nodes within distance <= k
+ * - Time: O(N log N) build, O(log^2 N) update/query | Space: O(N log N)
+ *
+ * How DS and DS_par prevent overcounting:
+ * - DS[x]     : stores all nodes in x's subtree, indexed by dist(u, x).
+ * - DS_par[x] : stores all nodes in x's subtree, indexed by dist(u, par[x]).
+ *
+ * When querying from 'node' and climbing from child 'cur' to parent 'p':
+ * - DS[p] gives ALL nodes in p's subtree within remaining distance (k - d).
+ * - Problem: this also includes nodes inside 'cur's subtree (already handled,
+ *   and going node -> p -> cur is a fake bounced path).
+ * - Fix: subtract DS_par[cur] for the exact same (k - d). Because both trees
+ *   use distance to 'p', DS_par[cur] cancels out 'cur's branch completely.
  */
 
 #include <bits/stdc++.h>
 using namespace std;
+using ll = long long;
 
-const int N = 100005;
-const int LOG = 20; // Max depth of centroid tree for N = 10^5 is ~17
+const int N = 100005, LOG = 20;
 
 vector<int> gr[N];
-int par[N], sz[N], level[N];
+int par[N], sz[N], lvl[N], dist[N][LOG];
 bool del[N];
-int cd_dist[LOG][N]; // cd_dist[lvl][u] = distance from centroid at 'lvl' to node 'u'
 
-// Dynamically sized Fenwick tree to save memory O(N log N) total
 struct BIT {
-    vector<int> tree;
-    void init(int n) { tree.assign(n + 2, 0); }
-    void add(int i, int val) {
-        for (i++; i < tree.size(); i += i & -i) tree[i] += val;
+    vector<ll> t;
+    void init(int n) { t.assign(n + 2, 0); }
+    void add(int i, ll v) {
+        for (i++; i < (int)t.size(); i += i & -i) t[i] += v;
     }
-    int query(int i) {
-        int sum = 0;
-        for (i = min((int)tree.size() - 1, i + 1); i > 0; i -= i & -i) sum += tree[i];
-        return sum;
+    ll query(int i) {
+        ll s = 0;
+        for (i = min((int)t.size() - 1, i + 1); i > 0; i -= i & -i) s += t[i];
+        return s;
     }
-};
+} DS[N], DS_par[N];
 
-BIT DS[N], DS_par[N];
-
-// O(1) distance query using precomputed level distances
-int get_dist(int node, int ancestor) {
-    return cd_dist[level[ancestor]][node];
+int centroid(int u, int p, int tot) {
+    for (int ch : gr[u])
+        if (ch != p && !del[ch] && sz[ch] > tot / 2)
+            return centroid(ch, u, tot);
+    return u;
 }
 
-void init_size(int node, int cur_par) {
-    sz[node] = 1;
-    for (auto ch : gr[node]) {
-        if (ch != cur_par && !del[ch]) {
-            init_size(ch, node);
-            sz[node] += sz[ch];
-        }
-    }
-}
-
-int centroid(int node, int cur_par, int tot) {
-    for (auto ch : gr[node]) {
-        if (ch != cur_par && !del[ch] && sz[ch] > tot / 2) {
-            return centroid(ch, node, tot);
-        }
-    }
-    return node;
-}
-
-// Precompute distances from the current centroid to all nodes in its component
-void get_dists(int u, int p, int d, int lvl) {
-    cd_dist[lvl][u] = d;
-    for (auto v : gr[u]) {
-        if (v != p && !del[v]) {
-            get_dists(v, u, d + 1, lvl);
-        }
+// Computes dist[u][l], updates sz[] for child components,
+// and finds max distances to size DS (md) and DS_par (mpd) tightly
+void dfs(int u, int p, int d, int l, int &md, int &mpd) {
+    sz[u] = 1;
+    dist[u][l] = d;
+    md = max(md, d);                      // max dist to current centroid x
+    if (l) mpd = max(mpd, dist[u][l - 1]); // max dist to parent centroid par[x]
+    for (int ch : gr[u]) if (ch != p && !del[ch]) {
+        dfs(ch, u, d + 1, l, md, mpd);
+        sz[u] += sz[ch];
     }
 }
 
-void decomposition(int node, int cur_par, int lvl = 0) {
-    init_size(node, -1);
-    int x = centroid(node, -1, sz[node]);
-    
-    par[x] = cur_par;
-    level[x] = lvl; // Store the level of this centroid
-    del[x] = true;
-    
-    // --- PRECOMPUTE DISTANCES ---
-    get_dists(x, -1, 0, lvl);
-    
-    // Initialize the data structures for this centroid based on component size.
-    // The max distance to any node in this component is bounded by sz[node].
-    DS[x].init(sz[node]);
-    if (cur_par != -1) {
-        // DS_par[x] stores distances from nodes in x's subtree to x's PARENT.
-        // Bounded by sz[node] + 1.
-        DS_par[x].init(sz[node] + 1); 
-    }
-
-    for (auto ch : gr[x]) {
-        if (!del[ch]) {
-            decomposition(ch, x, lvl + 1);
-        }
-    }
+void build(int u, int p, int l) {
+    int x = centroid(u, -1, sz[u]);
+    par[x] = p, lvl[x] = l, del[x] = true;
+    int md = 0, mpd = 0;
+    dfs(x, -1, 0, l, md, mpd);
+    DS[x].init(md);                  // indexes distances to x
+    if (p != -1) DS_par[x].init(mpd); // indexes distances to par[x]
+    for (int ch : gr[x]) if (!del[ch]) build(ch, x, l + 1);
 }
 
-void update(int node, int val) {
-    int cur = node;
-    
-    // Update the centroid itself
-    DS[cur].add(0, val);
-    
-    while (par[cur] != -1) {
+void init_cd(int root = 1) {
+    int a = 0, b = 0;
+    dfs(root, -1, 0, 0, a, b); // initial sz[] before first centroid search
+    build(root, -1, 0);
+}
+
+void update(int node, ll val) {
+    DS[node].add(0, val); // distance from node to itself is 0
+    for (int cur = node, l = lvl[node]; par[cur] != -1; cur = par[cur]) {
         int p = par[cur];
-        int dist_to_p = get_dist(node, p);
-        
-        // 1. Add to parent's DS
-        DS[p].add(dist_to_p, val);
-        
-        // 2. Add to the exclusion DS so we can subtract it later
-        DS_par[cur].add(dist_to_p, val);
-        
-        cur = p;
+        int d = dist[node][--l]; // distance from 'node' to parent centroid 'p'
+        DS[p].add(d, val);       // add node to p's full subtree
+        DS_par[cur].add(d, val); // save the same entry to cancel 'cur's branch later
     }
 }
 
-int query(int node, int k) {
-    int cur = node;
-    
-    // Base answer is querying the node's own centroid-subtree
-    int ans = DS[cur].query(k);
-    
-    while (par[cur] != -1) {
+ll query(int node, int k) {
+    ll ans = DS[node].query(k); // nodes inside node's own centroid subtree
+    for (int cur = node, l = lvl[node]; par[cur] != -1; cur = par[cur]) {
         int p = par[cur];
-        int dist_to_p = get_dist(node, p);
-        
-        if (dist_to_p <= k) {
-            int remaining_dist = k - dist_to_p;
-            
-            // Add everything valid from the parent's subtree
-            ans += DS[p].query(remaining_dist);
-            
-            // Subtract the overcounted branch we just came from!
-            ans -= DS_par[cur].query(remaining_dist);
+        int d = dist[node][--l]; // distance from 'node' to 'p'
+        if (d <= k) {
+            int rem = k - d;              // remaining distance allowed from 'p'
+            ans += DS[p].query(rem);      // add all valid nodes in p's subtree
+            ans -= DS_par[cur].query(rem); // remove overcounted nodes from cur's branch
         }
-        cur = p;
     }
     return ans;
 }
