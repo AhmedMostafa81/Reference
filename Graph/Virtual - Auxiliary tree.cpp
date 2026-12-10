@@ -1,3 +1,8 @@
+bool cmp(int x , int y){
+        return in[x] < in[y];
+}
+
+
 while(q--){
         int k ; cin >> k ;
         vector<int>nodes(k);
